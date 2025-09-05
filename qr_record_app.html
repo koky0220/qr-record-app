@@ -1,0 +1,90 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>QRコード受付記録システム</title>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        #reader { width: 400px; margin-bottom: 20px; }
+        button { margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <h2>QRコード受付記録システム</h2>
+    <div id="reader"></div>
+    <table id="recordTable">
+        <thead>
+            <tr>
+                <th>日時</th>
+                <th>職員番号</th>
+                <th>氏名</th>
+                <th>所属名</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+    <button onclick="downloadCSV()">CSVとしてダウンロード</button>
+
+    <script>
+        function parseQRData(data) {
+            const lines = data.split('\n');
+            let staffId = '', name = '', department = '';
+            lines.forEach(line => {
+                if (line.includes('職員番号')) staffId = line.split(':')[1].trim();
+                if (line.includes('氏名')) name = line.split(':')[1].trim();
+                if (line.includes('所属')) department = line.split(':')[1].trim();
+            });
+            return { staffId, name, department };
+        }
+
+        function addRecord(data) {
+            const table = document.getElementById('recordTable').getElementsByTagName('tbody')[0];
+            const row = table.insertRow();
+            const timestamp = new Date().toLocaleString();
+            row.insertCell(0).innerText = timestamp;
+            row.insertCell(1).innerText = data.staffId;
+            row.insertCell(2).innerText = data.name;
+            row.insertCell(3).innerText = data.department;
+        }
+
+        function downloadCSV() {
+            const rows = document.querySelectorAll("table tr");
+            let csv = [];
+            rows.forEach(row => {
+                const cols = row.querySelectorAll("td, th");
+                const rowData = Array.from(cols).map(col => col.innerText);
+                csv.push(rowData.join(","));
+            });
+            const csvContent = "data:text/csv;charset=utf-8," + csv.join("\n");
+            const link = document.createElement("a");
+            link.setAttribute("href", csvContent);
+            link.setAttribute("download", "qr_records.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        const html5QrCode = new Html5Qrcode("reader");
+        html5QrCode.start(
+            { facingMode: "environment" },
+            {
+                fps: 10,
+                qrbox: 250
+            },
+            qrCodeMessage => {
+                const parsed = parseQRData(qrCodeMessage);
+                addRecord(parsed);
+            },
+            errorMessage => {
+                // Ignore errors
+            }
+        ).catch(err => {
+            console.error("QRコードの読み取り開始に失敗しました", err);
+        });
+    </script>
+</body>
+</html>
